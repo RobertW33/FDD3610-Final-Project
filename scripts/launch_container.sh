@@ -23,7 +23,7 @@ set -euo pipefail
 
 IMAGE_TAG=${IMAGE_TAG:-fdd3610-table3-repro:v1}
 GPUS=${GPUS:-all}
-HF_CACHE_DIR=${HF_CACHE_DIR:-${HOME}/.cache/huggingface}
+HF_CACHE_DIR=${HF_CACHE_DIR:-/storage/robertw/cache/huggingface}
 CONTAINER_NAME=${CONTAINER_NAME:-fdd3610-repro}
 SHM_SIZE=${SHM_SIZE:-16g}
 MOUNT_CLAUDE_CONFIG=${MOUNT_CLAUDE_CONFIG:-1}
