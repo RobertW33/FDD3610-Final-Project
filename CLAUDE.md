@@ -1,5 +1,15 @@
 # CLAUDE.md: Paper-only reproduction of Table 3
 
+## 0. First task: build the container (do this before anything else)
+
+Before reading the paper in depth or writing any code, create the container that all work will run in:
+
+1. Write `environment.yml` (pinned versions) and a `Dockerfile` that builds from it (CUDA-enabled base image, conda env created from `environment.yml`, project mounted at a fixed path such as `/workspace`).
+2. Write `scripts/build_container.sh`, which builds the image with a fixed tag, and `scripts/launch_container.sh`, which starts it with GPU access (`--gpus`), the project directory mounted, a persistent cache mount for Hugging Face checkpoints and datasets, and `HF_TOKEN` passed through from the host environment (never baked into the image). Both scripts follow the rules in section 8.1.
+3. Commit and push, then **stop and tell the human** the exact commands to build and launch the container. The human builds and launches it; you then continue the rest of the workflow (section 8) from inside the container.
+
+Do not run the image build yourself unless the human asks. Everything after this step, including unit tests and smoke tests, assumes you are working inside the container.
+
 ## 1. Goal
 
 Reproduce **Table 3** of the paper in this folder:
@@ -171,6 +181,7 @@ For every value filled this way:
 
 ## 8. Workflow
 
+0. **Create the Dockerfile and container scripts** (section 0), then stop until the human has built and launched the container for you.
 1. **Read the whole paper**, including all appendices, before writing code. Write a short implementation plan in `README.md` that quotes the relevant equations and sections.
 2. **Set up** the environment, git, seeding, and logging utilities.
 3. **Build and test** the operators, the priors, and the metrics.
@@ -190,6 +201,8 @@ Put the scripts in `scripts/` and make them executable (`chmod +x`):
 
 | Script | Purpose |
 |---|---|
+| `scripts/build_container.sh` | Build the Docker image from the `Dockerfile` with a fixed tag (section 0). |
+| `scripts/launch_container.sh` | Start the container with GPU access, the project and cache directories mounted, and `HF_TOKEN` passed through (section 0). |
 | `scripts/setup_env.sh` | Create the conda environment from `environment.yml` and check that PyTorch sees the GPU. |
 | `scripts/download_assets.sh` | Download the checkpoints (pinned revisions) and datasets, verify their SHA-256 hashes, and build the test splits. |
 | `scripts/smoke_test.sh` | The step 5 smoke test, so the human can rerun it on their own machine. |
