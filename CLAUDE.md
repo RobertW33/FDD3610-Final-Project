@@ -14,21 +14,36 @@ Table 3 reports cross-domain results for **random inpainting** and **4x super-re
 
 Metrics: PSNR (higher is better), LPIPS (lower is better), SSIM (higher is better), averaged over 100 test images per target dataset.
 
-You must write all code yourself, working **only from the paper**.
+You must write all code yourself, working **only from the paper** for its own contributions, plus the papers of the prior work it builds on (see section 2).
 
 ## 2. Hard rule: information isolation (CRITICAL)
 
-The point of this study is to test whether the paper alone is enough to reproduce its results. Breaking this rule invalidates the whole experiment.
+The point of this study is to test whether the paper's description of **its own contributions** is enough to reproduce its results. Prior work that the paper builds on may be looked up in that prior work's own papers. Breaking this rule invalidates the whole experiment.
+
+**What counts as this paper's own contributions (no outside information at all):**
+- The ADAMSPHERE optimiser.
+- The HOLDOUTTOPK early-stopping rule.
+- How the authors combine these with initial-noise optimisation of a 3-step DDIM prior, and their experiment configuration (hyperparameters, splits, cross-domain setup).
+
+For these, the only source is `paper.pdf` and your own reasoning.
+
+**What counts as prior work (you may read its papers):**
+- DPS (Chung et al., 2023, "Diffusion Posterior Sampling for General Noisy Inverse Problems", arXiv 2209.14687), including its appendix hyperparameters, which the paper means by "default configs".
+- DDPM (Ho et al., 2020) and DDIM (Song et al., 2021).
+- DMPlug (Wang et al., 2024) and other initial-noise optimisation methods the paper cites, for the general idea of optimising the initial noise.
+- LPIPS (Zhang et al., 2018), SSIM, and the datasets' own papers.
+- Any other paper cited by `paper.pdf` that introduces an existing method or tool.
 
 **Forbidden:**
-- Looking up, cloning, downloading, or reading the authors' code repository, whether on GitHub, GitLab, Hugging Face Spaces, Papers with Code, or a mirror.
-- Searching the web for this paper, its title, its authors, "ADAMSPHERE", "HOLDOUTTOPK", or any other implementation of this paper.
-- Reading blog posts, reviews, OpenReview threads, or discussions about this paper.
-- Copying or adapting code for DPS, DMPlug, or noise-optimisation inverse solvers from any online repository. Implement DPS yourself from the algorithm described in this paper and in your own background knowledge (Chung et al., 2023, "Diffusion Posterior Sampling for General Noisy Inverse Problems").
-- Using any web search or web fetch tools for anything except the allowed downloads below.
+- The authors' code repository, in any form or location (GitHub, GitLab, Hugging Face Spaces, Papers with Code, mirrors, forks).
+- Any page about this paper itself: its arXiv abstract page or other versions, OpenReview, reviews, blog posts, talks, slides, discussions, or code links. You already have the paper.
+- Web searches. Get prior-work papers by fetching their arXiv PDFs directly (`https://arxiv.org/pdf/<id>`), using the IDs or titles from the reference list in `paper.pdf`. Do not follow links from those papers to other sites.
+- Code from any repository for DPS, DMPlug, or other inverse solvers, including the GitHub links in Appendix C.12. Read the papers and implement the methods yourself.
+- Using another paper to fill in a detail of **this paper's own contributions** (for example, guessing the HOLDOUTTOPK K from a different paper). Prior-work papers may only tell you how the prior-work method itself works.
 
 **Allowed:**
 - The PDF of the paper (all sections, including the appendices).
+- Prior-work papers as described above. Save each one you read to `references/` and record in `ASSUMPTIONS.md` which details you took from which paper (section or equation).
 - Installing standard packages from PyPI or conda (for example `torch`, `diffusers`, `lpips`, `scikit-image`, `torchmetrics`, `numpy`, `pyyaml`). Use the libraries; do not copy reference implementations of the method from their example folders.
 - Downloading the **pretrained checkpoints** the paper names (Appendix C.12): `google/ddpm-celebahq-256`, `google/ddpm-bedroom-256`, `google/ddpm-church-256` from the Hugging Face Hub.
 - Downloading the **datasets** (CelebA-HQ at 256x256, LSUN Bedroom, LSUN Church) from the Hugging Face Hub or official dataset sources.
@@ -67,17 +82,22 @@ For each task in {inpainting, 4x super-resolution} and each target dataset in {C
 
 That is 2 tasks x 3 targets x 4 configurations = 24 cells, each evaluated on 100 images.
 
-## 5. Underspecified details
+## 5. Hyperparameters and underspecified details
 
-The paper will not specify everything (examples: the exact DDIM timesteps for the 3-step sampler, K in HOLDOUTTOPK, the ADAMSPHERE radius and retraction choice, DPS step size zeta, the downsampling kernel, the LPIPS backbone, the SSIM implementation, how test images are chosen and preprocessed).
+**Use the paper's values exactly.** Every hyperparameter or setting the paper states (for example the learning rates and fit/holdout splits in Table 19, the 1000 optimisation steps, the 3-step DDIM prior, sigma = 0.01, the 70% mask ratio, the checkpoints) must be used exactly as written. Do not tune, adjust, or "improve" any of them, even if another value seems to work better. Each one should be traceable to a place in the paper: in the config files, add a comment with its source (for example `lr: 0.02  # paper, Appendix C.12, Table 19`).
 
-For each one:
-1. Search the whole PDF first, including the appendices, figure captions, and footnotes.
-2. If the paper is silent, choose the most standard, defensible option and justify it.
-3. Record it in `ASSUMPTIONS.md` with: the parameter, the value you chose, why, where in the paper you looked, and how much you think it could affect the results.
-4. Make every such choice a config value, not a hard-coded constant, so it can be changed later.
+**Fill gaps in this order.** The paper will not specify everything (examples: the exact DDIM timesteps for the 3-step sampler, K in HOLDOUTTOPK, the ADAMSPHERE radius and retraction choice, the DPS step size zeta, the downsampling kernel, the LPIPS backbone, the SSIM implementation, how test images are chosen and preprocessed). For each missing value, try these in order and stop at the first that works:
 
-**Never tune anything to match the numbers in Table 3.** Do not look at the reported numbers while choosing hyperparameters. If you need to tune an unspecified value, tune it on a small separate set of images that do not overlap with the 100 test images, record the tuning procedure, and fix the value before running the test set.
+1. **This paper.** Search the whole PDF again, including the appendices, figure and table captions, and footnotes. A value may be stated somewhere unexpected.
+2. **The prior-work paper, for prior-work methods only.** For DPS, DDIM, LPIPS and other existing methods, use the defaults from their own papers (see section 2). For example, the paper says DPS uses its "default configs", which means the settings in the DPS paper. Never use this step for ADAMSPHERE, HOLDOUTTOPK, or the authors' experiment configuration.
+3. **A standard, defensible choice** without tuning (for example a library's default, or the most common convention in the field).
+4. **Tuning, only as a last resort**, and only if steps 1 to 3 leave the value genuinely open and it clearly matters. Tune on a small separate set of images that does not overlap with the 100 test images, record the procedure and the candidates tried, and fix the value before running the test set.
+
+For every value filled this way:
+- Record it in `ASSUMPTIONS.md` with the parameter, the value chosen, which step above it came from, why, where in the paper you looked, and how much it could affect the results.
+- Make it a config value, not a hard-coded constant, so it can be changed later.
+
+**Never tune anything to match the numbers in Table 3,** and do not look at the reported numbers while choosing any value.
 
 ## 6. Reproducibility requirements
 
