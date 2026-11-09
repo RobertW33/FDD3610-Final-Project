@@ -5,7 +5,7 @@
 Reproduce **Table 3** of the paper in this folder:
 
 > Jia, Yuan, Liu, Shen, Wang. *Weak Diffusion Priors Can Still Achieve Strong Inverse-Problem Performance.* arXiv:2601.22443v2.
-> File: `Weak Diffusion Priors Can Still Achieve Strong Inverse-Problem Performance.pdf`.
+> File: `paper.pdf` (rename the path here if the file is named differently).
 
 Table 3 reports cross-domain results for **random inpainting** and **4x super-resolution** on three target datasets (CelebA-HQ, LSUN-Bedroom, LSUN-Church), comparing:
 
@@ -155,11 +155,44 @@ For each one:
 2. **Set up** the environment, git, seeding, and logging utilities.
 3. **Build and test** the operators, the priors, and the metrics.
 4. **Implement** the authors' method, then DPS.
-5. **Smoke test** each of the 24 configurations on 2 to 3 images with few steps, to check that everything runs end to end.
-6. **Pilot** one cell (for example, CelebA-HQ inpainting with the CelebA-HQ prior) on about 10 images and check that the reconstructions look sensible. Do not compare against Table 3 at this stage.
-7. **Run the full grid** on the 100 test images.
-8. **Aggregate** with `scripts/make_table.py`.
-9. **Only now compare** against the reported values in Table 3.
+5. **Smoke test** each of the 24 configurations yourself on 2 to 3 images with few steps (for example 10), to check that everything runs end to end. This is the only experiment you run yourself.
+6. **Write the run scripts** described in section 8.1, commit, and push. Then stop and tell the human which script to run first.
+7. **Pilot (run by the human):** one cell (for example, CelebA-HQ inpainting with the CelebA-HQ prior) on about 10 images. When the human says it has finished, inspect the outputs and check that the reconstructions look sensible. Do not compare against Table 3 at this stage.
+8. **Full grid (run by the human)** on the 100 test images.
+9. **Aggregate** with `scripts/make_table.py` once the human says the runs are done.
+10. **Only now compare** against the reported values in Table 3.
+
+### 8.1 Running experiments: the human launches the runs
+
+You must **not** launch the pilot or the full grid, or any run longer than a few minutes. Your job is to write scripts that the human runs. You may run unit tests and the short smoke tests from step 5.
+
+Put the scripts in `scripts/` and make them executable (`chmod +x`):
+
+| Script | Purpose |
+|---|---|
+| `scripts/setup_env.sh` | Create the conda environment from `environment.yml` and check that PyTorch sees the GPU. |
+| `scripts/download_assets.sh` | Download the checkpoints (pinned revisions) and datasets, verify their SHA-256 hashes, and build the test splits. |
+| `scripts/smoke_test.sh` | The step 5 smoke test, so the human can rerun it on their own machine. |
+| `scripts/run_pilot.sh` | The step 7 pilot. |
+| `scripts/run_cell.sh` | Run one cell: `run_cell.sh <task> <target> <method> <prior> <seed>`. |
+| `scripts/run_grid.sh` | Run all 24 cells (and all seeds) by calling `run_cell.sh`. |
+| `scripts/aggregate.sh` | Call `make_table.py` to build the result tables. |
+| `scripts/status.sh` | Report, per cell, how many of the 100 images are done, which failed, and an estimate of the time remaining. |
+
+Requirements for every script:
+- Start with `#!/usr/bin/env bash` and `set -euo pipefail`.
+- Begin with a comment block saying what the script does, how to run it, the expected runtime and GPU memory, and where the outputs go.
+- Put the settings the human may want to change (GPU IDs, seeds, number of images, output directory) as variables at the top, overridable through environment variables (for example `GPUS=${GPUS:-0}`).
+- Activate the conda environment inside the script, so the human doesn't have to.
+- Log to a file under `runs/` as well as the terminal (use `tee`).
+- Be safe to rerun: skip images that already have results, so an interrupted run can just be restarted.
+- Support a dry-run mode (`DRY_RUN=1`) that prints the commands without running them.
+- Let `run_grid.sh` spread cells over several GPUs if more than one is listed in `GPUS`, and run in the background safely (for example under `nohup` or `tmux`); explain how in its comment block.
+- Fail loudly with a clear message, never silently.
+
+If the human mentions a job scheduler (for example SLURM), also write matching submission scripts (`scripts/slurm/*.sbatch`) and ask the human for the partition, account, and time limits rather than guessing.
+
+After writing or changing scripts, tell the human exactly which one to run next, with the command to copy.
 
 ## 9. Deliverables
 
@@ -171,9 +204,33 @@ For each one:
    - which cells differ by more than about 0.5 dB PSNR, with likely causes linked to entries in `ASSUMPTIONS.md`;
    - what information was missing from the paper, ranked by how much it likely mattered;
    - compute used (GPU hours, hardware).
-5. Up-to-date `README.md`, `ASSUMPTIONS.md`, `QUESTIONS.md`, and `EXTERNAL_ACCESS.md`.
+5. The run scripts from section 8.1, documented in `README.md` in the order the human should run them.
+6. Up-to-date `README.md`, `ASSUMPTIONS.md`, `QUESTIONS.md`, and `EXTERNAL_ACCESS.md`.
 
-## 10. When stuck
+## 10. Git: commits and pushes
+
+You may commit and push without asking, following these rules.
+
+**Commits**
+- Commit after each self-contained step (a new module plus its tests, a config change, a finished run's aggregated results). Do not batch a day's work into one commit.
+- Use clear messages in the imperative, with a prefix: `feat:`, `fix:`, `test:`, `exp:` (experiment configs or results), `docs:`, `chore:`.
+- When a commit encodes a decision from `ASSUMPTIONS.md`, mention it in the message (for example `feat: 3-step DDIM timesteps [999, 666, 333] (see ASSUMPTIONS.md #4)`).
+- Run the unit tests before committing code. Do not commit code that breaks them.
+- Commit `ASSUMPTIONS.md`, `QUESTIONS.md` and `EXTERNAL_ACCESS.md` whenever they change.
+
+**Pushes**
+- Push to the `origin` remote that is already configured. Never add, change, or push to any other remote.
+- Work on the `repro` branch (create it from `main` at the start). Never push to `main`; the human merges.
+- Push at least after each milestone in section 8, and at the end of every working session.
+- Never force-push (`--force`, `--force-with-lease`), never rewrite pushed history (rebase, amend, reset), and never delete branches or tags.
+
+**What never goes into git**
+- Model checkpoints, datasets, and downloaded files. Record their IDs, revisions, and hashes instead.
+- Bulk reconstructions and raw run outputs under `runs/`. Commit only aggregated results (`results/`), the test-image split lists, and a small set of example reconstructions (at most about 20 PNGs).
+- Secrets: API tokens (including a Hugging Face token), `.env` files, credentials, SSH keys. Read tokens from environment variables only.
+- Set up `.gitignore` for all of the above before the first commit, and check `git status` before every commit so nothing large or secret slips in. Keep individual files under 10 MB.
+
+## 11. When stuck
 
 - Do **not** go looking for the authors' code or other implementations, even if you are stuck. Make a documented assumption instead and carry on.
 - If something blocks the work entirely (for example, a dataset cannot be downloaded), record it in `QUESTIONS.md` and continue with whatever parts can still be done.
