@@ -9,6 +9,7 @@
 #   survives the shell inside the container closing; if the container was started from a plain SSH
 #   shell and the connection drops, the container stops and all jobs in it die.
 #   DRY_RUN=1 scripts/run_grid.sh                          # list the cell commands only
+#   Run it INSIDE the container: a preflight check stops at once if the conda env or a GPU is missing.
 #
 # Settings (environment variables):
 #   GPUS=0               comma-separated GPU indices; one worker per GPU slot
@@ -19,6 +20,7 @@
 #   EXTRA_N_IMAGES=20    (set to 100 for a full 3-seed grid; set EXTRA_SEEDS="" to skip)
 #   TASKS="inpainting sr4"  TARGETS="celebahq bedroom church"   restrict the grid
 #   RUNS_DIR=runs        output root
+#   MAX_CONSEC_FAIL=3    a worker stops after this many failed cells in a row
 #
 # Runtime (RTX 3090, 1 job/GPU): one seed on 100 images is about 140 GPU-hours
 #   (18 INO cells x about 7.5 h + 6 DPS cells x about 2.4 h), so about 20 h on 7 GPUs.
@@ -79,6 +81,19 @@ if [[ "$DRY_RUN" == "1" ]]; then
   exit 0
 fi
 
+# ---- preflight: fail once, loudly, instead of failing every cell
+activate_env
+NVIS=$(python -c "import torch; print(torch.cuda.device_count())" 2>&1 | tail -n 1) \
+  || die "python/torch check failed in env '$CONDA_ENV': $NVIS"
+[[ "$NVIS" =~ ^[0-9]+$ ]] || die "could not count GPUs: $NVIS"
+IFS=',' read -r -a GPU_LIST <<< "$GPUS"
+for gpu in "${GPU_LIST[@]}"; do
+  [[ "$gpu" =~ ^[0-9]+$ && "$gpu" -lt "$NVIS" ]] || die "GPU '$gpu' is not visible here (torch sees $NVIS GPUs, indices 0..$((NVIS - 1))). If the container was launched with GPUS=..., indices are renumbered from 0 inside it."
+done
+echo "preflight ok: env '$CONDA_ENV', torch sees $NVIS GPUs"
+
+MAX_CONSEC_FAIL=${MAX_CONSEC_FAIL:-3}
+
 pop() {  # atomically take the first line of the queue
   local line
   {
@@ -90,22 +105,29 @@ pop() {  # atomically take the first line of the queue
 }
 
 worker() {  # gpu slot
-  local gpu=$1 slot=$2 line
+  local gpu=$1 slot=$2 line consec=0
+  local wlog="$QDIR/worker_gpu${gpu}_${slot}.log"
   while true; do
     line=$(pop)
     [[ -z "$line" ]] && break
     read -r s n task tgt m pr <<< "$line"
     echo "[gpu $gpu/$slot] START $task $tgt ${m}_$pr seed$s (n=$n)"
-    if GPU=$gpu N_IMAGES=$n "$REPO_ROOT/scripts/run_cell.sh" "$task" "$tgt" "$m" "$pr" "$s" > /dev/null 2>&1; then
+    if GPU=$gpu N_IMAGES=$n "$REPO_ROOT/scripts/run_cell.sh" "$task" "$tgt" "$m" "$pr" "$s" >> "$wlog" 2>&1; then
       echo "[gpu $gpu/$slot] DONE  $task $tgt ${m}_$pr seed$s"
+      consec=0
     else
-      echo "[gpu $gpu/$slot] FAIL  $task $tgt ${m}_$pr seed$s (see runs/logs/cell_${task}_${tgt}_${m}_${pr}_s${s}_*.log)"
+      echo "[gpu $gpu/$slot] FAIL  $task $tgt ${m}_$pr seed$s (worker log: $wlog). Last lines:"
+      tail -n 5 "$wlog" | sed "s/^/[gpu $gpu/$slot]   | /"
       echo "$line" >> "$QDIR/failed.txt"
+      consec=$((consec + 1))
+      if [[ $consec -ge $MAX_CONSEC_FAIL ]]; then
+        echo "[gpu $gpu/$slot] STOP: $consec failures in a row; this worker quits (fix the error, then rerun)"
+        break
+      fi
     fi
   done
 }
 
-IFS=',' read -r -a GPU_LIST <<< "$GPUS"
 pids=()
 for gpu in "${GPU_LIST[@]}"; do
   for ((j = 0; j < JOBS_PER_GPU; j++)); do
@@ -117,6 +139,10 @@ done
 trap 'echo "interrupted: stopping workers"; kill "${pids[@]}" 2>/dev/null; pkill -P $$ 2>/dev/null; exit 130' INT TERM
 wait "${pids[@]}"
 
+if [[ -s "$Q" ]]; then
+  echo "NOT FINISHED: $(wc -l < "$Q") cells were never started (workers stopped after repeated failures):"
+  cat "$Q"
+fi
 if [[ -s "$QDIR/failed.txt" ]]; then
   echo "FINISHED WITH FAILURES ($(wc -l < "$QDIR/failed.txt") cells):"
   cat "$QDIR/failed.txt"
