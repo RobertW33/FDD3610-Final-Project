@@ -241,3 +241,6 @@ references/*.pdf
 credentials*
 id_rsa*
 *.pem
+
+*.env
+*.vscode
