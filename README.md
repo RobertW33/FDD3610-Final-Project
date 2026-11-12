@@ -41,7 +41,7 @@ scripts/build_container.sh
 
 - Builds the image `fdd3610-table3-repro:v1` from the `Dockerfile`. The first build takes about 10–20 minutes.
 - The image contains a CUDA 12.1 + cuDNN 8 base, Miniforge, the pinned conda environment `repro` from `environment.yml`, and the Claude Code CLI.
-- The container user gets your host UID/GID, so files it writes into the project are owned by you.
+- The image's `repro` user gets your host UID/GID. With standard Docker, the container runs as that user, so files it writes into the project are owned by you. With **rootless Docker** (as on the development machine), your host user appears as root inside the container, so `launch_container.sh` runs the container as root there instead; files are still owned by you on the host.
 - The log is written to `runs/logs/build_<timestamp>.log`.
 
 Options (environment variables):
@@ -80,13 +80,15 @@ Options (environment variables):
 | `HF_CACHE_DIR` | `/storage/robertw/cache/huggingface` | Host directory for the Hugging Face cache |
 | `CONTAINER_NAME` | `fdd3610-repro` | Docker container name (only one with this name can run at a time) |
 | `SHM_SIZE` | `16g` | Shared memory for data loading |
+| `CONTAINER_USER` | `auto` | User inside the container: root under rootless Docker, `repro` otherwise |
 | `MOUNT_CLAUDE_CONFIG` | `1` | Set to `0` to not mount `~/.claude` |
 | `DRY_RUN` | `0` | `1` prints the `docker run` command without running it |
 
 To open a second shell in a container that is already running:
 
 ```
-docker exec -it fdd3610-repro bash -l
+docker exec -it --user 0:0 fdd3610-repro bash -l    # rootless Docker
+docker exec -it fdd3610-repro bash -l               # standard Docker
 ```
 
 ## 4. Check the container
@@ -112,6 +114,8 @@ The rest of the workflow runs inside the container and follows section 8 of [CLA
 - **Build stops partway**: rerun `scripts/build_container.sh`; Docker reuses the layers that already finished. Check the latest `runs/logs/build_*.log` for the error.
 - **`git push` asks for a username** inside the container: `GH_TOKEN` was not set when you launched. Exit, `source .env`, and launch again.
 - **`WARNING: HF_TOKEN is not set`**: harmless for the public checkpoints; downloads are just anonymous.
+
+- **`Permission denied` writing to `/workspace` or `/cache/huggingface`**: the container is running as a user that does not map to you on the host. Relaunch with `scripts/launch_container.sh`, which picks the right user automatically (or set `CONTAINER_USER=0:0` under rootless Docker).
 
 ## Repository files
 
