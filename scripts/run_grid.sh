@@ -3,9 +3,11 @@
 # chosen seeds, spread over several GPUs through a shared work queue.
 #
 # Usage:
-#   GPUS=1,2,3,4,5,6,7 scripts/run_grid.sh                 # foreground
-#   GPUS=1,2,3,4,5,6,7 BACKGROUND=1 scripts/run_grid.sh    # detached with nohup; prints the log path
-#   (or run it inside tmux:  tmux new -s grid 'GPUS=1,2,3 scripts/run_grid.sh')
+#   GPUS=1,3,4,5,6,7 scripts/run_grid.sh                   # foreground
+#   GPUS=1,3,4,5,6,7 BACKGROUND=1 scripts/run_grid.sh      # detached with nohup; prints the log path
+#   IMPORTANT: launch the container itself inside tmux on the host (README section 3). nohup only
+#   survives the shell inside the container closing; if the container was started from a plain SSH
+#   shell and the connection drops, the container stops and all jobs in it die.
 #   DRY_RUN=1 scripts/run_grid.sh                          # list the cell commands only
 #
 # Settings (environment variables):

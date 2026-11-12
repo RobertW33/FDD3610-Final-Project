@@ -72,6 +72,20 @@ Inside the container:
 
 The container is removed when you exit (`--rm`). Nothing is lost, because everything you keep lives in the mounted directories.
 
+**Launch inside tmux on the host.** The container lives only as long as the terminal that ran `docker run`. If that terminal is a plain SSH shell and the connection drops, the container stops and every job inside it dies, including jobs started with `nohup` or `BACKGROUND=1`. To avoid this, start the container from a tmux session on the host:
+
+```
+tmux new -s repro                      # on the host, after ssh
+set -a; source .env; set +a
+scripts/launch_container.sh            # or: scripts/launch_container.sh claude
+```
+
+- Detach with `Ctrl-b d`; it is then safe to close SSH. Reattach with `tmux attach -t repro`.
+- For a second container (for example one for the grid and one for Claude Code), open a new tmux window (`Ctrl-b c`) and launch with another name: `CONTAINER_NAME=fdd3610-grid scripts/launch_container.sh`. Switch windows with `Ctrl-b n`. Both containers share `/workspace`.
+- An already-running container cannot be moved into tmux; exit it and relaunch inside tmux.
+- tmux does not survive a host reboot. Relaunch and rerun the same script; finished images are skipped.
+- A closed Claude Code session can be reopened from `/workspace` with `claude --continue` (or `claude --resume`), because `~/.claude` is mounted from the host.
+
 Options (environment variables):
 
 | Variable | Default | Meaning |
@@ -113,7 +127,7 @@ Every script activates the conda env itself, logs to `runs/logs/`, can be rerun 
 | 2 | `scripts/download_assets.sh` | Checkpoints (pinned revisions), LPIPS backbones, datasets, test splits, SHA-256 checks | 2–5 min |
 | 3 | `GPU=1 scripts/smoke_test.sh` | Unit tests, plus all 24 configurations on 2 images with 10 steps | about 8 min |
 | 4 | `GPUS=1,2 scripts/run_pilot.sh` | Pilot: CelebA-HQ inpainting, ours with the CelebA-HQ prior, and DPS, on 10 images at full settings | about 45 min |
-| 5 | `GPUS=1,2,3,4,5,6,7 BACKGROUND=1 scripts/run_grid.sh` | Full grid: seed 0 on 100 images, then seeds 1 and 2 on 20 images | about 28 h on 7 GPUs |
+| 5 | `GPUS=1,3,4,5,6,7 scripts/run_grid.sh` (in a container launched inside tmux, see section 3) | Full grid: seed 0 on 100 images, then seeds 1 and 2 on 20 images | about 23 h on 6 GPUs |
 | – | `scripts/status.sh` | Progress per cell, failures, and remaining time | seconds |
 | – | `GPU=3 scripts/run_cell.sh sr4 church ino bedroom 0` | Rerun or extend one cell | about 7.5 h per INO cell |
 | 6 | `scripts/aggregate.sh` | Builds `results/` (tables, per-image CSV, seed variability, compute) | seconds |
@@ -148,6 +162,7 @@ The paper is the only source for its own contributions. Prior-work papers are us
 - **`Conflict. The container name "/fdd3610-repro" is already in use`**: a container is already running. Attach with `docker exec` (above), or launch another with `CONTAINER_NAME=fdd3610-repro2`.
 - **Build stops partway**: rerun `scripts/build_container.sh`; Docker reuses the layers that already finished. Check the latest `runs/logs/build_*.log` for the error.
 - **`git push` asks for a username** inside the container: `GH_TOKEN` was not set when you launched. Exit, `source .env`, and launch again.
+- **Grid stopped after an SSH disconnect**: the container was not launched inside tmux. Relaunch it inside tmux (section 3) and rerun `run_grid.sh`; finished images are skipped.
 - **`WARNING: HF_TOKEN is not set`**: harmless for the public checkpoints; downloads are just anonymous.
 
 - **`Permission denied` writing to `/workspace` or `/cache/huggingface`**: the container is running as a user that does not map to you on the host. Relaunch with `scripts/launch_container.sh`, which picks the right user automatically (or set `CONTAINER_USER=0:0` under rootless Docker).
