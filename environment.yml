@@ -1,0 +1,36 @@
+# Conda environment for the Table 3 reproduction.
+# All versions are pinned. Full locks (conda-lock.txt, requirements-lock.txt)
+# are generated inside the Docker image at build time (/opt/env-locks/) and
+# copied into the repository from inside the container.
+#
+# CUDA: PyTorch wheels built for CUDA 12.1 (host driver 545 supports <= 12.3).
+name: repro
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.10.14
+  - pip=24.0
+  - git=2.45.2
+  - pip:
+      - --extra-index-url https://download.pytorch.org/whl/cu121
+      - torch==2.3.1+cu121
+      - torchvision==0.18.1+cu121
+      - numpy==1.26.4
+      - scipy==1.13.1
+      - pillow==10.3.0
+      - diffusers==0.29.2
+      - huggingface-hub==0.23.4
+      - safetensors==0.4.3
+      - accelerate==0.31.0
+      - datasets==2.20.0
+      - lmdb==1.4.1
+      - lpips==0.1.4
+      - scikit-image==0.23.2
+      - torchmetrics==1.4.0.post0
+      - pandas==2.2.2
+      - matplotlib==3.8.4
+      - pyyaml==6.0.1
+      - tqdm==4.66.4
+      - pymupdf==1.24.5
+      - pytest==8.2.2

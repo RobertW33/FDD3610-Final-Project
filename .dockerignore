@@ -1,0 +1,4 @@
+# Only environment.yml is needed in the build context; the project itself is
+# bind-mounted at runtime.
+*
+!environment.yml

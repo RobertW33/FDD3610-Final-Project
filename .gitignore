@@ -218,3 +218,29 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ---- Reproduction project (CLAUDE.md section 10) ----
+# Raw run outputs, logs, checkpoints, datasets, downloaded papers
+runs/
+data/*
+!data/splits/
+checkpoints/
+*.ckpt
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.lmdb
+*.zip
+*.tar
+*.tar.gz
+references/*.pdf
+# Secrets
+*.token
+.hf_token
+credentials*
+id_rsa*
+*.pem
+
+*.env
+*.vscode
