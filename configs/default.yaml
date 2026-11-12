@@ -54,9 +54,12 @@ measurement:
 # ---------------------------------------------------------------- weak prior: k-step DDIM generator
 ddim:
   num_steps: 3                # paper, Sec. 4.1 / App. C.12: 3-step DDIM prior
-  # DDIM paper (Song et al. 2021, App. C.1 / D.2): tau is an increasing sub-sequence of [1..T] with tau_S = T,
-  # "linear" selection tau_i = floor(c*i). S=3, T=1000 -> tau = [333, 666, 1000] (1-indexed) = UNet indices below.
-  timesteps: [999, 665, 332]  # ASSUMPTION #1
+  # UNet indices, descending; after the last one the update goes to alpha-bar = 1 (output = x0_hat).
+  # [666, 333, 0] = evenly spaced "leading" grid (also the diffusers DDIMScheduler default for 3 steps).
+  # Chosen because only this grid reproduces the pale, washed-out unconditional samples of paper
+  # Fig. 1 ("Iteration 1"); the DDIM-paper "linear" grid [999, 665, 332] gives saturated green/yellow
+  # samples. See ASSUMPTION #1 for the comparison.
+  timesteps: [666, 333, 0]    # ASSUMPTION #1
   eta: 0.0                    # DDIM paper: eta = 0 is DDIM (deterministic generator, needed for Eq. 1) - ASSUMPTION #2
   clip_intermediate_x0: false # ASSUMPTION #3 (DDIM update as written, no clipping of predicted x0)
 
