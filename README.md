@@ -103,9 +103,44 @@ This should print `2.3.1+cu121 True <number of GPUs>`. If `cuda.is_available()` 
 
 The full environment locks generated at build time are in `/opt/env-locks/` (`conda-lock.txt`, `requirements-lock.txt`). They will be copied into the repository so the exact environment is recorded.
 
-## 5. Next steps
+## 5. Running the reproduction (inside the container, in this order)
 
-The rest of the workflow runs inside the container and follows section 8 of [CLAUDE.md](CLAUDE.md): read the paper, implement the method and DPS, smoke test, then the pilot and full grid. The run scripts (`download_assets.sh`, `smoke_test.sh`, `run_pilot.sh`, `run_cell.sh`, `run_grid.sh`, `aggregate.sh`, `status.sh`) will be documented here, in the order to run them, once they are written.
+Every script activates the conda env itself, logs to `runs/logs/`, can be rerun safely (finished images are skipped), and supports `DRY_RUN=1`. The comment block at the top of each script gives its settings, runtime and outputs. Timings below are for an RTX 3090.
+
+| # | Command | What it does | Time |
+|---|---|---|---|
+| 1 | `scripts/setup_env.sh` | Checks the env and GPU; writes `conda-lock.txt` and `requirements-lock.txt` | < 1 min |
+| 2 | `scripts/download_assets.sh` | Checkpoints (pinned revisions), LPIPS backbones, datasets, test splits, SHA-256 checks | 2–5 min |
+| 3 | `GPU=1 scripts/smoke_test.sh` | Unit tests, plus all 24 configurations on 2 images with 10 steps | about 8 min |
+| 4 | `GPUS=1,2 scripts/run_pilot.sh` | Pilot: CelebA-HQ inpainting, ours with the CelebA-HQ prior, and DPS, on 10 images at full settings | about 45 min |
+| 5 | `GPUS=1,2,3,4,5,6,7 BACKGROUND=1 scripts/run_grid.sh` | Full grid: seed 0 on 100 images, then seeds 1 and 2 on 20 images | about 28 h on 7 GPUs |
+| – | `scripts/status.sh` | Progress per cell, failures, and remaining time | seconds |
+| – | `GPU=3 scripts/run_cell.sh sr4 church ino bedroom 0` | Rerun or extend one cell | about 7.5 h per INO cell |
+| 6 | `scripts/aggregate.sh` | Builds `results/` (tables, per-image CSV, seed variability, compute) | seconds |
+
+Outputs for each cell go to `runs/<task>/<target>/<method>_<prior>/seed<k>/`. Tasks are `inpainting` and `sr4`; methods are `ino` (the authors' method) and `dps`.
+
+## 6. Implementation plan (from the paper)
+
+The paper is the only source for its own contributions. Prior-work papers are used only for the prior-work methods. [ASSUMPTIONS.md](ASSUMPTIONS.md) lists every value the paper does not fix.
+
+**Problem (Sec. 2.1).** y = A(x) + ε, ε ~ N(0, σ²I) with σ = 0.01 (App. C.12). Images are in [-1, 1] (Sec. 3).
+- Inpainting removes 70% of pixels (Table 18).
+- 4× SR is block averaging: "each row of A has k nonzero entries with weights 1/k, the row supports are disjoint" (Sec. 3.2). → `src/operators.py`
+
+**Weak prior (Sec. 2.1, 4.1).** G = a 3-step DDIM sampler on the pretrained `google/ddpm-{celebahq,bedroom,church}-256` checkpoints (App. C.12). → `src/priors.py`
+
+**Initial-noise optimisation (Eq. 1–2).** "Since ADAMSPHERE already constrains the iterates to lie on the sphere, we optimize only the mean-squared error: argmin_z ‖A(G(z)) − y‖²" (Eq. 2). The loss uses the fit subset only. Run for 1000 iterations; lr = 0.02 for inpainting and 0.01 for SR (Table 19). → `src/noise_opt.py`
+
+**ADAMSPHERE (App. B).** "we enforce the spherical constraint ‖z‖₂ = r (with r fixed, or set to ‖z(0)‖₂ at initialization) … at each iteration, we first project the Euclidean gradient onto the tangent space of the sphere at the current iterate, apply Adam's moment updates using this tangent gradient, and then project the preconditioned search direction back to the tangent space. Finally, we take a step along this tangent direction and retract back to the sphere. We use the simple normalization retraction by default". → `src/adam_sphere.py`
+
+**HOLDOUTTOPK (Sec. 2.1, App. B).** "We randomly split the observed index set Ω into a fit subset Ω_fit used for optimization and a disjoint holdout subset Ω_ho that is never used in gradient updates. At each iteration t, we evaluate a holdout score (e.g., the MSE on Ω_ho) and keep the K iterates with the lowest holdout scores … return the latest iterate among these top K". The fit/holdout splits are 90/10 for inpainting and 95/5 for SR (Table 19). → `src/holdout_topk.py`
+
+**DPS baseline (Sec. 4.1, App. C.12).** "DPS was executed with 1000 sampling steps", in-domain prior, "default configs". This follows DPS Algorithm 1 with ζᵢ = ζ′/‖y − A(x̂₀)‖ and ζ′ = 1.0 (DPS paper, App. D.1). → `src/dps.py`
+
+**Evaluation (Sec. 4).** 100 randomly selected test images per target. PSNR, SSIM and LPIPS. → `src/data.py`, `src/metrics.py`, `scripts/make_table.py`
+
+**Grid (Sec. 4.1, Table 3).** 2 tasks × 3 targets × {DPS (in-domain), ours with the CelebA-HQ / Bedroom / Church prior} = 24 cells.
 
 ## Troubleshooting
 
@@ -127,3 +162,11 @@ The rest of the workflow runs inside the container and follows section 8 of [CLA
 | `.env_example` | Empty template for `.env` (secrets, git-ignored) |
 | `scripts/build_container.sh`, `scripts/launch_container.sh` | Build and launch the container |
 | `EXTERNAL_ACCESS.md` | Log of every external resource accessed |
+| `ASSUMPTIONS.md`, `QUESTIONS.md` | Gaps in the paper and how they were filled; open questions |
+| `configs/default.yaml` | All hyperparameters, each with its source; `configs/smoke.yaml` is the smoke-test overlay |
+| `src/` | Operators, priors / DDIM generator, ADAMSPHERE, HOLDOUTTOPK, INO, DPS, metrics, data, utilities |
+| `scripts/` | Run scripts (section 5), `run_experiment.py` (one cell), `make_table.py`, `status.py` |
+| `tests/` | Unit tests (`python -m pytest -q tests`) |
+| `data/splits/` | The committed 100-image test lists and source hashes |
+| `references/` | Prior-work PDFs (git-ignored; see EXTERNAL_ACCESS.md) |
+| `results/` | Aggregated results (after the runs) |
