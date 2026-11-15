@@ -1,0 +1,22 @@
+\begin{table*}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\caption{Reproduced Table 3 (seed 0): mean over test images with std over images; LPIPS uses AlexNet. PSNR/SSIM on [0,1] uint8 images.}
+\begin{tabular}{ll l ccc ccc ccc}
+\toprule
+Task & Method & Model & \multicolumn{3}{c}{CelebA} & \multicolumn{3}{c}{Bedroom} & \multicolumn{3}{c}{Church} \\
+ & & & PSNR$\uparrow$ & LPIPS$\downarrow$ & SSIM$\uparrow$ & PSNR$\uparrow$ & LPIPS$\downarrow$ & SSIM$\uparrow$ & PSNR$\uparrow$ & LPIPS$\downarrow$ & SSIM$\uparrow$ \\
+\midrule
+\multirow{4}{*}{Inpainting} & DPS & In-domain & 29.39{\tiny$\pm$2.49} & 0.06{\tiny$\pm$0.02} & 0.85{\tiny$\pm$0.05} & 29.67{\tiny$\pm$4.72} & 0.04{\tiny$\pm$0.03} & 0.90{\tiny$\pm$0.07} & 24.40{\tiny$\pm$3.53} & 0.07{\tiny$\pm$0.03} & 0.82{\tiny$\pm$0.07} \\
+ & \multirow{3}{*}{Ours} & CelebA & 29.50{\tiny$\pm$2.41} & 0.16{\tiny$\pm$0.07} & 0.83{\tiny$\pm$0.07} & 27.68{\tiny$\pm$3.86} & 0.17{\tiny$\pm$0.09} & 0.82{\tiny$\pm$0.09} & 23.57{\tiny$\pm$2.91} & 0.28{\tiny$\pm$0.11} & 0.71{\tiny$\pm$0.09} \\
+ &  & Bedroom & 28.85{\tiny$\pm$2.42} & 0.19{\tiny$\pm$0.08} & 0.81{\tiny$\pm$0.07} & 28.98{\tiny$\pm$4.11} & 0.13{\tiny$\pm$0.09} & 0.86{\tiny$\pm$0.09} & 24.22{\tiny$\pm$3.09} & 0.25{\tiny$\pm$0.11} & 0.74{\tiny$\pm$0.09} \\
+ &  & Church & 28.74{\tiny$\pm$2.40} & 0.18{\tiny$\pm$0.08} & 0.81{\tiny$\pm$0.07} & 28.67{\tiny$\pm$4.05} & 0.13{\tiny$\pm$0.09} & 0.85{\tiny$\pm$0.09} & 24.46{\tiny$\pm$3.12} & 0.21{\tiny$\pm$0.09} & 0.75{\tiny$\pm$0.09} \\
+\midrule
+\multirow{4}{*}{Super-Res} & DPS & In-domain & 28.00{\tiny$\pm$2.26} & 0.09{\tiny$\pm$0.03} & 0.79{\tiny$\pm$0.07} & 25.34{\tiny$\pm$3.67} & 0.14{\tiny$\pm$0.06} & 0.76{\tiny$\pm$0.10} & 21.74{\tiny$\pm$2.88} & 0.16{\tiny$\pm$0.05} & 0.64{\tiny$\pm$0.09} \\
+ & \multirow{3}{*}{Ours} & CelebA & 28.51{\tiny$\pm$2.16} & 0.19{\tiny$\pm$0.05} & 0.79{\tiny$\pm$0.07} & 25.01{\tiny$\pm$3.22} & 0.28{\tiny$\pm$0.09} & 0.72{\tiny$\pm$0.11} & 22.17{\tiny$\pm$2.52} & 0.37{\tiny$\pm$0.10} & 0.61{\tiny$\pm$0.10} \\
+ &  & Bedroom & 27.70{\tiny$\pm$2.03} & 0.21{\tiny$\pm$0.07} & 0.77{\tiny$\pm$0.07} & 25.66{\tiny$\pm$3.47} & 0.21{\tiny$\pm$0.10} & 0.75{\tiny$\pm$0.11} & 22.39{\tiny$\pm$2.60} & 0.33{\tiny$\pm$0.11} & 0.63{\tiny$\pm$0.10} \\
+ &  & Church & 27.56{\tiny$\pm$1.98} & 0.21{\tiny$\pm$0.06} & 0.77{\tiny$\pm$0.07} & 25.26{\tiny$\pm$3.36} & 0.23{\tiny$\pm$0.11} & 0.74{\tiny$\pm$0.11} & 22.55{\tiny$\pm$2.69} & 0.27{\tiny$\pm$0.10} & 0.65{\tiny$\pm$0.10} \\
+\bottomrule
+\end{tabular}
+\end{table*}
