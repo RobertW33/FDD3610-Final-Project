@@ -27,6 +27,10 @@ HF_CACHE_DIR=${HF_CACHE_DIR:-/storage/robertw/cache/huggingface}
 CONTAINER_NAME=${CONTAINER_NAME:-fdd3610-repro}
 SHM_SIZE=${SHM_SIZE:-16g}
 MOUNT_CLAUDE_CONFIG=${MOUNT_CLAUDE_CONFIG:-1}
+# Container user: "auto" runs as root (0:0) under rootless Docker, where
+# container root is your host user, and as the image's repro user otherwise.
+# Override with e.g. CONTAINER_USER=0:0 or CONTAINER_USER=repro.
+CONTAINER_USER=${CONTAINER_USER:-auto}
 DRY_RUN=${DRY_RUN:-0}
 CONTAINER_HOME=/home/repro
 
@@ -54,8 +58,21 @@ fi
 GIT_NAME="$(git -C "${PROJECT_DIR}" config user.name || true)"
 GIT_EMAIL="$(git -C "${PROJECT_DIR}" config user.email || true)"
 
+# Under rootless Docker, host UID maps to container root, so the image's
+# non-root user cannot write to the bind mounts. Run as root there instead.
+if [ "${CONTAINER_USER}" = "auto" ]; then
+    if docker info --format '{{.SecurityOptions}}' 2>/dev/null | grep -q rootless; then
+        CONTAINER_USER=0:0
+        echo "Rootless Docker detected: running as container root (= your host user)." >&2
+    else
+        CONTAINER_USER=repro
+    fi
+fi
+
 CMD=(docker run --rm -it
      --name "${CONTAINER_NAME}"
+     --user "${CONTAINER_USER}"
+     -e "HOME=${CONTAINER_HOME}"
      --gpus "${GPU_ARG}"
      --shm-size "${SHM_SIZE}"
      -v "${PROJECT_DIR}:/workspace"

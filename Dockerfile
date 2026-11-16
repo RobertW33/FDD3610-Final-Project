@@ -41,9 +41,10 @@ RUN "${CONDA_DIR}/bin/conda" env create -f /tmp/environment.yml \
 
 # Optional: Node.js (kept outside the repro env) + Claude Code CLI.
 RUN if [ "${INSTALL_CLAUDE_CODE}" = "1" ]; then \
-        wget -q "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.xz" -O /tmp/node.tar.xz \
-        && mkdir -p /opt/node && tar -xJf /tmp/node.tar.xz -C /opt/node --strip-components=1 \
-        && rm /tmp/node.tar.xz \
+        wget -q "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.gz" -O /tmp/node.tar.gz \
+        && mkdir -p /opt/node && tar -xzf /tmp/node.tar.gz -C /opt/node --strip-components=1 \
+        && rm /tmp/node.tar.gz \
+        && export PATH=/opt/node/bin:${PATH} \
         && /opt/node/bin/npm install -g @anthropic-ai/claude-code \
         && /opt/node/bin/npm cache clean --force ; \
     fi

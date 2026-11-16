@@ -1,0 +1,107 @@
+# Table 3 of paper.pdf (Jia et al., arXiv:2601.22443v2), page 9, transcribed by hand at CLAUDE.md step 10.
+# The paper does not name its LPIPS backbone; values are stored under lpips_alex only so they line up with the main table.
+# The SR DPS row's Model cell reads "CelebA" in the PDF; the caption says DPS always uses an in-domain model.
+inpainting/DPS/In-domain:
+  celebahq:
+    psnr: 31.98
+    lpips_alex: 0.14
+    ssim: 0.88
+  bedroom:
+    psnr: 27.97
+    lpips_alex: 0.23
+    ssim: 0.82
+  church:
+    psnr: 24.15
+    lpips_alex: 0.25
+    ssim: 0.73
+inpainting/Ours/CelebA:
+  celebahq:
+    psnr: 33.78
+    lpips_alex: 0.15
+    ssim: 0.91
+  bedroom:
+    psnr: 27.78
+    lpips_alex: 0.27
+    ssim: 0.83
+  church:
+    psnr: 23.56
+    lpips_alex: 0.36
+    ssim: 0.72
+inpainting/Ours/Bedroom:
+  celebahq:
+    psnr: 32.76
+    lpips_alex: 0.17
+    ssim: 0.9
+  bedroom:
+    psnr: 28.88
+    lpips_alex: 0.2
+    ssim: 0.87
+  church:
+    psnr: 24.22
+    lpips_alex: 0.28
+    ssim: 0.75
+inpainting/Ours/Church:
+  celebahq:
+    psnr: 32.62
+    lpips_alex: 0.16
+    ssim: 0.9
+  bedroom:
+    psnr: 28.66
+    lpips_alex: 0.21
+    ssim: 0.86
+  church:
+    psnr: 24.93
+    lpips_alex: 0.23
+    ssim: 0.77
+sr4/DPS/In-domain:
+  celebahq:
+    psnr: 26.82
+    lpips_alex: 0.22
+    ssim: 0.74
+  bedroom:
+    psnr: 22.95
+    lpips_alex: 0.39
+    ssim: 0.64
+  church:
+    psnr: 20.28
+    lpips_alex: 0.36
+    ssim: 0.52
+sr4/Ours/CelebA:
+  celebahq:
+    psnr: 31.27
+    lpips_alex: 0.18
+    ssim: 0.86
+  bedroom:
+    psnr: 25.88
+    lpips_alex: 0.35
+    ssim: 0.74
+  church:
+    psnr: 22.68
+    lpips_alex: 0.41
+    ssim: 0.63
+sr4/Ours/Bedroom:
+  celebahq:
+    psnr: 30.34
+    lpips_alex: 0.22
+    ssim: 0.84
+  bedroom:
+    psnr: 26.59
+    lpips_alex: 0.25
+    ssim: 0.78
+  church:
+    psnr: 22.86
+    lpips_alex: 0.33
+    ssim: 0.65
+sr4/Ours/Church:
+  celebahq:
+    psnr: 30.1
+    lpips_alex: 0.22
+    ssim: 0.84
+  bedroom:
+    psnr: 26.3
+    lpips_alex: 0.27
+    ssim: 0.77
+  church:
+    psnr: 23.09
+    lpips_alex: 0.27
+    ssim: 0.67

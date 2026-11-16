@@ -1,0 +1,8 @@
+# Smoke-test overlay (CLAUDE.md sec. 8 step 5): few steps, separate output root.
+# NOT for results. Layer with: --config configs/smoke.yaml
+ino:
+  num_iters: 10
+dps:
+  num_steps: 10
+paths:
+  runs_dir: runs/smoke

@@ -1,0 +1,105 @@
+# Default configuration for the Table 3 reproduction.
+# Every value carries a comment with its source:
+#   "paper, <loc>"      -> stated in paper.pdf (Jia et al., arXiv:2601.22443v2)
+#   "<prior paper>"     -> default from the prior-work paper (CLAUDE.md sec. 5 step 2)
+#   "ASSUMPTION #n"     -> gap filled by us, see ASSUMPTIONS.md entry n
+# Override any value from the CLI with --set key.sub=value, or layer another
+# YAML on top with --config extra.yaml.
+
+seed: 0                       # global seed; per-image seeds derive from (seed, image_index) - ASSUMPTION #14
+device: cuda
+
+paths:
+  data_dir: data              # raw downloads + extracted test images (git-ignored)
+  splits_dir: data/splits     # committed test-split lists
+  runs_dir: runs              # one directory per (task,target,method,prior,seed)
+
+# ---------------------------------------------------------------- checkpoints
+# paper, App. C.12: google/ddpm-{church,bedroom,celebahq}-256. Revisions pinned (commit SHAs, 2026-11-12).
+checkpoints:
+  celebahq: {repo: google/ddpm-celebahq-256, revision: cd5c944777ea2668051904ead6cc120739b86c4d}
+  bedroom:  {repo: google/ddpm-bedroom-256,  revision: d6ccd889ac8a4c072ae35e63fed664718cdaa060}
+  church:   {repo: google/ddpm-church-256,   revision: 5a1118b5a35e744d59a4215a8c72a4d7619b9e04}
+
+# ---------------------------------------------------------------- data
+data:
+  n_test: 100                 # paper, Sec. 4: "randomly select 100 test images"
+  split_seed: 20260122        # ASSUMPTION #11 (seed for drawing the 100 test images; fixed before any run)
+  image_size: 256             # paper, App. C.12 (256x256 checkpoints)
+  resize: bicubic_short_side_then_center_crop   # ASSUMPTION #12
+  datasets:
+    celebahq:
+      source: hf
+      repo: korexyz/celeba-hq-256x256
+      revision: 42078a1fb27b6079eaab8cf453efd3d79a8b7bda
+      file: data/validation-00000-of-00001.parquet   # ASSUMPTION #11: validation split (2000 images)
+    bedroom:
+      source: lsun
+      url: http://dl.yf.io/lsun/scenes/bedroom_val_lmdb.zip           # ASSUMPTION #11: official LSUN val (300 images)
+    church:
+      source: lsun
+      url: http://dl.yf.io/lsun/scenes/church_outdoor_val_lmdb.zip    # ASSUMPTION #11
+
+# ---------------------------------------------------------------- measurements
+measurement:
+  sigma: 0.01                 # paper, App. C.12: "additive Gaussian noise with sigma = 0.01"; pixel range [-1,1] (paper, Sec. 3) - ASSUMPTION #8
+  inpainting:
+    missing_ratio: 0.7        # paper, App. C.12 Table 18: "70% of pixels removed"
+    mask_granularity: pixel   # ASSUMPTION #9: whole pixels (all RGB channels) removed; paper Sec. 3.4 counts m = 256*256*30%*3
+    noise_on: observed        # paper, Sec. 2.2: "adding Gaussian noise to the remaining pixels"
+  sr4:
+    factor: 4                 # paper, App. C.12 Table 18: "Factor 4x"
+    kernel: avgpool           # paper, Sec. 3.2: "averaging over non-overlapping downsampling blocks ... weights 1/k" - ASSUMPTION #10
+
+# ---------------------------------------------------------------- weak prior: k-step DDIM generator
+ddim:
+  num_steps: 3                # paper, Sec. 4.1 / App. C.12: 3-step DDIM prior
+  # UNet indices, descending; after the last one the update goes to alpha-bar = 1 (output = x0_hat).
+  # [666, 333, 0] = evenly spaced "leading" grid (also the diffusers DDIMScheduler default for 3 steps).
+  # Chosen because only this grid reproduces the pale, washed-out unconditional samples of paper
+  # Fig. 1 ("Iteration 1"); the DDIM-paper "linear" grid [999, 665, 332] gives saturated green/yellow
+  # samples. See ASSUMPTION #1 for the comparison.
+  timesteps: [666, 333, 0]    # ASSUMPTION #1
+  eta: 0.0                    # DDIM paper: eta = 0 is DDIM (deterministic generator, needed for Eq. 1) - ASSUMPTION #2
+  clip_intermediate_x0: false # ASSUMPTION #3 (DDIM update as written, no clipping of predicted x0)
+
+# ---------------------------------------------------------------- authors' method (INO)
+ino:
+  num_iters: 1000             # paper, App. C.12: "1000 optimization steps"
+  loss: mse_fit               # paper, Eq. (2): MSE on the measurement; restricted to the fit subset (App. B)
+  init: gaussian              # paper, Sec. 4.2: "randomly sampled initial noise" z0 ~ N(0, I)
+  adam_sphere:
+    radius: init_norm         # paper, App. B: "r fixed, or set to ||z(0)||_2 at initialization" - ASSUMPTION #4
+    retraction: normalize     # paper, App. B: "We use the simple normalization retraction by default"
+    betas: [0.9, 0.999]       # ASSUMPTION #5 (standard Adam defaults)
+    eps: 1.0e-8               # ASSUMPTION #5
+  holdout_topk:
+    K: 10                     # ASSUMPTION #6 (paper only says K > 1)
+    score: mse_holdout        # paper, App. B: "the MSE on Omega_ho"
+    select: latest_in_topk    # paper, Sec. 2.1 / App. B: "return the latest iterate among the best K"
+    split_granularity: pixel  # ASSUMPTION #7
+  tasks:
+    inpainting: {lr: 0.02, fit_frac: 0.90, holdout_frac: 0.10}   # paper, App. C.12, Table 19
+    sr4:        {lr: 0.01, fit_frac: 0.95, holdout_frac: 0.05}   # paper, App. C.12, Table 19
+  save_loss_curves: true
+
+# ---------------------------------------------------------------- DPS baseline
+dps:
+  num_steps: 1000             # paper, App. C.12: "DPS was executed with 1000 sampling steps"
+  # DPS paper (Chung et al. 2023) Alg. 1 + footnote 5 + App. D.1: zeta_i = zeta' / ||y - A(x0hat)||,
+  # zeta' = 1.0 for FFHQ super-resolution and inpainting (Gaussian noise).
+  zeta_prime: {inpainting: 1.0, sr4: 1.0}   # ASSUMPTION #13
+  variance: fixed_small       # DPS Alg. 1 sigma~_i; checkpoint scheduler_config variance_type=fixed_small
+  clip_x0_in_mean: false      # ASSUMPTION #13 (Alg. 1 as written)
+
+# ---------------------------------------------------------------- metrics
+metrics:
+  range: "[0,1]"              # PSNR/SSIM on [0,1] after clipping and uint8 quantisation - ASSUMPTION #15
+  quantize_uint8: true
+  ssim: {gaussian_weights: true, sigma: 1.5, win_size: 11, use_sample_covariance: false}  # Wang et al. 2004 settings - ASSUMPTION #15
+  lpips_main: alex            # ASSUMPTION #15 (both alex and vgg are reported)
+
+runtime:
+  deterministic: true
+  allow_tf32_cudnn: true      # PyTorch default; recorded in run metadata
+  save_measurement_png: true
